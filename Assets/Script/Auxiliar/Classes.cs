@@ -337,6 +337,12 @@ public class EffectsWorker
       worker.Play(duration, onComplete);
   }
 
+  public void PlayBurst(EntityEffectType type, int count = 0, Action onComplete = null)
+  {
+    if (_effects.TryGetValue(type, out EffectWorker worker))
+      worker.PlayBurst(count, onComplete);
+  }
+
   public void StopEffect(EntityEffectType type)
   {
     if (_effects.TryGetValue(type, out EffectWorker worker))

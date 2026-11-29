@@ -173,7 +173,7 @@ public class PlayerActionStateTrick : IPlayerState<Player>
   {
     entity.AddScore(_freeTrickScore, true);
     entity.EffectsSystem.PlayEffect(EntityEffectType.PlayerTrickEffect, 2);
-    entity.AddBoostStage();
+    entity.AddBoost(25);
 
     _trickCount += 1;
 
@@ -193,6 +193,7 @@ public class PlayerActionStateTrick : IPlayerState<Player>
         _arrowEffect.ArrowEffectSequence();
       }
       entity.ComboUp();
+      entity.AddBoostStage();
     }
 
     DirectionRotation config = FindRotation(direction);

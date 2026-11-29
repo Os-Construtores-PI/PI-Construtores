@@ -64,6 +64,7 @@ public class HudDirector : MonoBehaviour
   private readonly Dictionary<int, CameraLogic> _playerCachedCameras = new();
   private readonly HashSet<int> _interactionPopupVisiblePlayers = new();
   private readonly Dictionary<int, StopwatchHUD> _playerCachedStopwatches = new();
+  private readonly Dictionary<int, EffectsWorker> _playerCachedEffects = new();
   private readonly HashSet<int> _tutorialPopupPlayers = new();
   private Dictionary<int, int> _playerCachedScores = new();
 
@@ -80,6 +81,60 @@ public class HudDirector : MonoBehaviour
   public CameraLogic GetCameraScript(int id) => _playerCachedCameras[id];
 
   private bool _pauseClosingWithAnimation;
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // Efeitos do HUD
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  private bool TryGetEffects(int playerID, out EffectsWorker effects)
+  {
+    effects = null;
+
+    if (!_playerCachedEffects.TryGetValue(playerID, out effects))
+      return false;
+
+    return effects != null;
+  }
+
+  public bool PlayEffect(
+    int playerID,
+    EntityEffectType type,
+    float duration = 0f,
+    Action onComplete = null
+  )
+  {
+    if (!TryGetEffects(playerID, out EffectsWorker effects))
+      return false;
+
+    effects.PlayEffect(type, duration, onComplete);
+    return true;
+  }
+
+  public bool PlayBurst(
+    int playerID,
+    EntityEffectType type,
+    int count = 0,
+    Action onComplete = null
+  )
+  {
+    if (!TryGetEffects(playerID, out EffectsWorker effects))
+      return false;
+
+    effects.PlayBurst(type, count, onComplete);
+    return true;
+  }
+
+  public void StopEffect(int playerID, EntityEffectType type)
+  {
+    if (TryGetEffects(playerID, out EffectsWorker effects))
+      effects.StopEffect(type);
+  }
+
+  public void StopAllEffects(int playerID)
+  {
+    if (TryGetEffects(playerID, out EffectsWorker effects))
+      effects.StopAllEffects();
+  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Unity Events
@@ -193,6 +248,12 @@ public class HudDirector : MonoBehaviour
     if (stopwatchHUD != null)
     {
       _playerCachedStopwatches[playerID] = stopwatchHUD;
+    }
+
+    EffectsWorkerHolder effectsWorkerHolder = hudInstance.GetComponentInChildren<EffectsWorkerHolder>();
+    if (effectsWorkerHolder != null)
+    {
+      _playerCachedEffects[playerID] = effectsWorkerHolder.EffectsWorker;
     }
 
     if (panelMap.TryGetValue(HudPanelType.InteractionPopup, out var panels) && panels.Count > 0)

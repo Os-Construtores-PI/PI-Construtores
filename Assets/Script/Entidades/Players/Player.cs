@@ -272,7 +272,6 @@ public class Player : CombatEntities
   public bool BlockJumpByTutorialTrigger { get; set; } = false;
   #endregion
 
-
   #region Boost
 
   [HideInInspector]
@@ -318,7 +317,13 @@ public class Player : CombatEntities
   [SerializeField]
   private AnimationCurve _returnCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
-  private readonly Dictionary<GameObject, Coroutine> _activeEffects = new();
+  private sealed class ActiveEffect
+  {
+    public Coroutine Routine;
+    public float Amount;
+  }
+
+  private readonly Dictionary<GameObject, ActiveEffect> _activeEffects = new();
   private Vector3 _effectBaseScale;
   private bool _effectScaleCached;
   private const int StageCount = 3;
@@ -339,6 +344,16 @@ public class Player : CombatEntities
     SetBoost(_boostValue + amount);
   }
 
+  public void AddBoostStage(Transform target = null)
+  {
+    QueueBoostGain(StageCapacity, target?.position);
+  }
+
+  public void AddBoostStage(Vector3 worldOrigin)
+  {
+    QueueBoostGain(StageCapacity, worldOrigin);
+  }
+
   public void RemoveBoost(float amount)
   {
     if (amount <= 0f)
@@ -346,26 +361,33 @@ public class Player : CombatEntities
     SetBoost(_boostValue - amount);
   }
 
-  public void AddBoostStage(Transform target = null)
+  public void RemoveBoostStage()
   {
-    SetBoost(_boostValue + StageCapacity);
-    PlayBoostEffect(target != null ? target.position : null);
+    SetBoost(_boostValue - StageCapacity);
   }
 
-  public void AddBoostStage(Vector3 worldOrigin)
+  public void ResetBoost()
   {
-    SetBoost(_boostValue + StageCapacity);
-    PlayBoostEffect(worldOrigin);
+    SetBoost(_initialBoostValue);
   }
 
-  private void PlayBoostEffect(Vector3? worldOrigin)
+  private void QueueBoostGain(float amount, Vector3? worldOrigin)
   {
-    if (_boostSpawner == null)
+    if (amount <= 0f)
       return;
+
+    if (_boostSpawner == null)
+    {
+      SetBoost(_boostValue + amount);
+      return;
+    }
 
     GameObject effectObject = _boostSpawner.AcquireObject();
     if (effectObject == null)
+    {
+      SetBoost(_boostValue + amount);
       return;
+    }
 
     if (!_effectScaleCached)
     {
@@ -373,20 +395,26 @@ public class Player : CombatEntities
       _effectScaleCached = true;
     }
 
-    _activeEffects[effectObject] = StartCoroutine(BoostEffectRoutine(effectObject, worldOrigin));
+    var effect = new ActiveEffect { Amount = amount };
+    _activeEffects[effectObject] = effect;
+    effect.Routine = StartCoroutine(BoostEffectRoutine(effectObject, effect, worldOrigin));
   }
 
-  private IEnumerator BoostEffectRoutine(GameObject effectObject, Vector3? worldOrigin)
+  private IEnumerator BoostEffectRoutine(
+    GameObject effectObject,
+    ActiveEffect effect,
+    Vector3? worldOrigin
+  )
   {
-    Transform effect = effectObject.transform;
+    Transform effectTransform = effectObject.transform;
 
     effectObject.SetActive(true);
-    effect.localScale = _effectBaseScale;
+    effectTransform.localScale = _effectBaseScale;
 
     if (worldOrigin.HasValue)
-      effect.position = worldOrigin.Value;
+      effectTransform.position = worldOrigin.Value;
 
-    Vector3 start = effect.localPosition;
+    Vector3 start = effectTransform.localPosition;
     float startAngle = Mathf.Atan2(start.z, start.x);
     float startRadius = new Vector2(start.x, start.z).magnitude;
     float totalAngle = _orbitTurns * Mathf.PI * 2f;
@@ -405,7 +433,7 @@ public class Player : CombatEntities
       float height = Mathf.LerpUnclamped(start.y, _orbitHeight, k);
 
       current = new Vector3(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius);
-      effect.localPosition = current;
+      effectTransform.localPosition = current;
 
       yield return null;
     }
@@ -417,47 +445,48 @@ public class Player : CombatEntities
       elapsed += Time.deltaTime;
       float k = _returnCurve.Evaluate(Mathf.Clamp01(elapsed / _returnDuration));
 
-      effect.localPosition = Vector3.LerpUnclamped(current, Vector3.zero, k);
-      effect.localScale = Vector3.LerpUnclamped(_effectBaseScale, Vector3.zero, k);
+      effectTransform.localPosition = Vector3.LerpUnclamped(current, Vector3.zero, k);
+      effectTransform.localScale = Vector3.LerpUnclamped(_effectBaseScale, Vector3.zero, k);
 
       yield return null;
     }
 
+    CompleteEffect(effect);
     ReleaseEffect(effectObject);
+  }
+
+  private void CompleteEffect(ActiveEffect effect)
+  {
+    SetBoost(_boostValue + effect.Amount);
+    BoostAcquired.Invoke();
   }
 
   private void ReleaseEffect(GameObject effectObject)
   {
     _activeEffects.Remove(effectObject);
 
-    Transform effect = effectObject.transform;
-    effect.localPosition = Vector3.zero;
-    effect.localScale = Vector3.zero;
+    Transform effectTransform = effectObject.transform;
+    effectTransform.localPosition = Vector3.zero;
+    effectTransform.localScale = Vector3.zero;
     _boostSpawner.ReturnObject(effectObject);
   }
 
-  private void CancelBoostEffects()
+  private void CancelBoostEffects(bool applyPending = false)
   {
     if (_activeEffects.Count == 0)
       return;
 
-    var effects = new List<KeyValuePair<GameObject, Coroutine>>(_activeEffects);
+    var effects = new List<KeyValuePair<GameObject, ActiveEffect>>(_activeEffects);
     foreach (var pair in effects)
     {
-      if (pair.Value != null)
-        StopCoroutine(pair.Value);
+      if (pair.Value.Routine != null)
+        StopCoroutine(pair.Value.Routine);
+
+      if (applyPending)
+        CompleteEffect(pair.Value);
+
       ReleaseEffect(pair.Key);
     }
-  }
-
-  public void RemoveBoostStage()
-  {
-    SetBoost(_boostValue - StageCapacity);
-  }
-
-  public void ResetBoost()
-  {
-    SetBoost(_initialBoostValue);
   }
 
   private void SetBoost(float value)
@@ -481,7 +510,6 @@ public class Player : CombatEntities
   }
 
   #endregion Boost
-
   #region Knockback
   [Header("Knockback")]
   [SerializeField]
@@ -807,6 +835,7 @@ public class Player : CombatEntities
 
   #region Eventos
   public readonly UnityEvent<bool> SpeedLines = new();
+  public readonly UnityEvent BoostAcquired = new();
   public readonly UnityEvent<bool> RunningShake = new();
   public readonly UnityEvent<int, float, float, float> CustomShake = new();
   #endregion
@@ -1632,6 +1661,7 @@ public class Player : CombatEntities
 
     CameraLogic tmpCam = hudDir.GetCameraScript(ID);
     SpeedLines.AddListener(tmpCam.SpeedlinesFX);
+    BoostAcquired.AddListener(() => hudDir.PlayBurst(ID, EntityEffectType.PlayerBoostAcquiredEffect));
     _OnDamage.AddListener(() =>
       hudDir.CameraShake(ID, Damage.Amplitude, Damage.Frequency, Damage.Duration)
     );

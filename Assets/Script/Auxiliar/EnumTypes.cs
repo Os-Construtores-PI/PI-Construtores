@@ -160,7 +160,7 @@ public enum EntityEffectType
   PlayerTrickEffect,
   PlayerJumpEffect,
   PlayerBoostEffect,
-  PlayerBoostAcquireEffect,
+  PlayerBoostAcquiredEffect,
   PlayerSpeedEffect,
   EntityDeathEffect,
 }

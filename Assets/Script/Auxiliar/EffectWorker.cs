@@ -13,22 +13,25 @@ public class EffectWorker : MonoBehaviour
   [SerializeField]
   private bool loop;
 
+  [SerializeField]
+  private float burstLightDuration = 0.1f;
+
+  [SerializeField]
+  private float maxBurstWait = 5f;
+
+  private CancellationTokenSource _burstCts;
+  private int _activeBursts;
   private ParticleSystem[] _systems;
   private Light[] _lights;
   private CancellationTokenSource _cts;
 
   public EntityEffectType EffectType => effectType;
-  public bool IsPlaying => _cts != null;
+  public bool IsPlaying => _cts != null || _activeBursts > 0;
 
   private void Awake()
   {
     Cache();
     StopSystems();
-  }
-
-  private void OnDestroy()
-  {
-    CancelToken();
   }
 
   [ContextMenu("Recache")]
@@ -101,12 +104,77 @@ public class EffectWorker : MonoBehaviour
     StopSystems();
     onComplete?.Invoke();
   }
+  public async void PlayBurst(int count = 0, Action onComplete = null)
+  {
+    if (_systems == null)
+      Cache();
+
+    if (_systems.Length == 0 || !isActiveAndEnabled)
+      return;
+
+    if (_burstCts == null)
+      _burstCts = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+
+    CancellationToken token = _burstCts.Token;
+    _activeBursts++;
+
+    try
+    {
+      foreach (ParticleSystem ps in _systems)
+      {
+        if (!ps)
+          continue;
+
+        if (count > 0)
+        {
+          ps.Emit(count);
+
+          if (!ps.isPlaying)
+            ps.Play(false);
+        }
+        else
+        {
+          ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+          ps.Play(false);
+        }
+      }
+
+      if (burstLightDuration > 0f)
+      {
+        SetLights(true);
+        await Awaitable.WaitForSecondsAsync(burstLightDuration, token);
+        SetLights(false);
+      }
+
+      float deadline = Time.time + maxBurstWait;
+
+      while (IsAnyAlive() && Time.time < deadline)
+        await Awaitable.NextFrameAsync(token);
+    }
+    catch (OperationCanceledException)
+    {
+      return;
+    }
+    finally
+    {
+      _activeBursts--;
+    }
+
+    onComplete?.Invoke();
+  }
+  private void OnDestroy()
+  {
+    CancelToken();
+    CancelBurstToken();
+  }
+
   public void Stop()
   {
     if (_systems == null)
       Cache();
 
     CancelToken();
+    CancelBurstToken();
     StopSystems();
   }
 
@@ -141,5 +209,24 @@ public class EffectWorker : MonoBehaviour
     foreach (Light light in _lights)
       if (light)
         light.enabled = state;
+  }
+
+  private bool IsAnyAlive()
+  {
+    foreach (ParticleSystem ps in _systems)
+      if (ps && ps.IsAlive(true))
+        return true;
+
+    return false;
+  }
+
+  private void CancelBurstToken()
+  {
+    if (_burstCts == null)
+      return;
+
+    _burstCts.Cancel();
+    _burstCts.Dispose();
+    _burstCts = null;
   }
 }
