@@ -7,30 +7,40 @@ public class BoostHUD : BarHUD
   [Header("Fill Options")]
   [SerializeField]
   private Image _fill;
-  private Tween _shakeTween;
-  private Vector2 _sliderInitialAnchoredPos;
-  private bool _isShaking = false;
+
+  [Header("Glow Options")]
+  [SerializeField]
+  private Color _glowColor = Color.lightBlue;
+
+  [SerializeField]
+  private float _glowDuration = 0.25f;
+
+  private Color _fillBaseColor;
   private bool _isGlowing = false;
 
   protected override void Awake()
   {
     base.Awake();
-    if (_slider != null)
-      _sliderInitialAnchoredPos = _slider.GetComponent<RectTransform>().anchoredPosition;
+
+    if (_fill != null)
+      _fillBaseColor = _fill.color;
   }
 
   public override void BindToPlayer(Player player)
   {
-    if (player == null)
+    if (player == null || _slider == null)
       return;
 
     if (_boundPlayer != null)
     {
       _boundPlayer.BoostChanged.RemoveListener(UpdateSlider);
+      _boundPlayer.BoostBarGlow.RemoveListener(PlayGlow);
     }
+
 
     _boundPlayer = player;
     _boundPlayer.BoostChanged.AddListener(UpdateSlider);
+    _boundPlayer.BoostBarGlow.AddListener(PlayGlow);
     _slider.DOValue(player.BoostValue, 0.35f).SetEase(Ease.OutQuad);
   }
 
@@ -45,25 +55,35 @@ public class BoostHUD : BarHUD
       gameObject.SetActive(true);
 
     if (!_isGlowing && normalizedValue >= _slider.value)
-    {
-      _isGlowing = true;
+      PlayGlow();
 
-      _fill.DOKill();
-      _fill
-        .DOColor(Color.lightBlue, 0.25f)
-        .SetLoops(2, LoopType.Yoyo)
-        .OnComplete(() => _isGlowing = false);
-    }
     _slider.DOValue(normalizedValue, 0.35f).SetEase(Ease.OutQuad);
+  }
+
+  public void PlayGlow()
+  {
+    if (_fill == null)
+      return;
+
+    _fill.DOKill();
+    _fill.color = _fillBaseColor;
+    _isGlowing = true;
+
+    _fill
+      .DOColor(_glowColor, _glowDuration)
+      .SetLoops(2, LoopType.Yoyo)
+      .OnKill(() => _isGlowing = false);
   }
 
   private void OnDestroy()
   {
-    _shakeTween?.Kill();
+    if (_fill != null)
+      _fill.DOKill();
 
     if (_boundPlayer != null)
     {
       _boundPlayer.BoostChanged.RemoveListener(UpdateSlider);
+      _boundPlayer.BoostBarGlow.RemoveListener(PlayGlow);
     }
   }
 }

@@ -275,10 +275,17 @@ public class Player : CombatEntities
   #region Boost
 
   [HideInInspector]
-  public UnityEvent<float> BoostChanged;
+  public UnityEvent<float> BoostChanged = new();
 
   [HideInInspector]
-  public UnityEvent<int> BoostStageChanged;
+  public UnityEvent<int> BoostStageChanged = new();
+
+  [HideInInspector]
+  public UnityEvent BoostBarGlow = new();
+
+  [HideInInspector]
+  public UnityEvent BoostAcquired = new();
+
 
   [Header("Boost")]
   [SerializeField]
@@ -835,7 +842,6 @@ public class Player : CombatEntities
 
   #region Eventos
   public readonly UnityEvent<bool> SpeedLines = new();
-  public readonly UnityEvent BoostAcquired = new();
   public readonly UnityEvent<bool> RunningShake = new();
   public readonly UnityEvent<int, float, float, float> CustomShake = new();
   #endregion
@@ -1661,7 +1667,7 @@ public class Player : CombatEntities
 
     CameraLogic tmpCam = hudDir.GetCameraScript(ID);
     SpeedLines.AddListener(tmpCam.SpeedlinesFX);
-    BoostAcquired.AddListener(() => hudDir.PlayBurst(ID, EntityEffectType.PlayerBoostAcquiredEffect));
+    BoostAcquired.AddListener(() => hudDir.PlayBurst(ID, EntityEffectType.PlayerBoostAcquiredEffect, onComplete: () => BoostBarGlow.Invoke()));
     _OnDamage.AddListener(() =>
       hudDir.CameraShake(ID, Damage.Amplitude, Damage.Frequency, Damage.Duration)
     );
