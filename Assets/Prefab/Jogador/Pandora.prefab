@@ -5634,6 +5634,8 @@ MonoBehaviour:
   effectType: 2
   defaultDuration: 1
   loop: 0
+  burstLightDuration: 0.1
+  maxBurstWait: 5
 --- !u!1 &1473791528786996497
 GameObject:
   m_ObjectHideFlags: 0
@@ -22971,7 +22973,7 @@ MonoBehaviour:
       Duration: 0.5
       Ease: 6
     _sequences: []
-    _miniJumpForce: 50
+    _miniJumpForce: 20
     _maxMiniJump: 2
     _comboPerTrick: 3
     _arrowEffect: {fileID: 8406969774414348379}
@@ -22996,6 +22998,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   BoostStageChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  BoostBarGlow:
+    m_PersistentCalls:
+      m_Calls: []
+  BoostAcquired:
     m_PersistentCalls:
       m_Calls: []
   _boostSpawner: {fileID: 9082920949837414112}
@@ -28260,6 +28268,8 @@ MonoBehaviour:
   effectType: 0
   defaultDuration: 1
   loop: 0
+  burstLightDuration: 0.1
+  maxBurstWait: 5
 --- !u!1 &4410883499802981546
 GameObject:
   m_ObjectHideFlags: 0
@@ -41549,6 +41559,8 @@ MonoBehaviour:
   effectType: 1
   defaultDuration: 1
   loop: 0
+  burstLightDuration: 0.1
+  maxBurstWait: 5
 --- !u!1 &9130256482538640529
 GameObject:
   m_ObjectHideFlags: 0
