@@ -286,7 +286,6 @@ public class Player : CombatEntities
   [HideInInspector]
   public UnityEvent BoostAcquired = new();
 
-
   [Header("Boost")]
   [SerializeField]
   private ManualSingleSpawner _boostSpawner;
@@ -1214,49 +1213,83 @@ public class Player : CombatEntities
       return (false, default);
     };
 
+  private Vector3 _lastRailScanPosition;
+  private bool _hasLastRailScanPosition;
+
+  [SerializeField]
+  private float _railEntryLookAhead = 0.1f;
+
   private Func<Vector3, RailObject> BuildRailEntryScanner() =>
     playerPos =>
     {
       if (ActionLayer.GetActive<PlayerActionStateRailSlide>() != null)
+      {
+        _hasLastRailScanPosition = false;
         return null;
+      }
+
+      Vector3 velocity = Motor.Engine.Velocity;
 
       Vector3 moveDir =
-        Motor.Engine.Velocity.sqrMagnitude > SQR_EPSILON
-          ? Motor.Engine.Velocity.normalized
+        velocity.sqrMagnitude > SQR_EPSILON
+          ? velocity.normalized
           : (
             MoveInput.sqrMagnitude > 0.01f
               ? GetCameraRelativeDirection(MoveInput)
               : transform.forward
           );
 
-      var allRails = RailManager.Rails;
+      Vector3 previousPos = _hasLastRailScanPosition ? _lastRailScanPosition : playerPos;
+      _lastRailScanPosition = playerPos;
+      _hasLastRailScanPosition = true;
+
+      Vector3 aheadPos = playerPos + velocity * _railEntryLookAhead;
+      Vector3 midPos = (previousPos + playerPos) * 0.5f;
+
+      Span<Vector3> samples = stackalloc Vector3[4];
+      samples[0] = previousPos;
+      samples[1] = midPos;
+      samples[2] = playerPos;
+      samples[3] = aheadPos;
+
+      float effectiveRadius = Mathf.Max(_railEntryRadius, 3f);
 
       RailObject bestRail = null;
       float bestScore = -1f;
 
-      foreach (var rail in allRails)
+      foreach (var rail in RailManager.Rails)
       {
         if (rail.IsOnCooldown)
           continue;
 
-        if (!rail.GetNearestPointOnSpline(playerPos, out Vector3 nearestPoint, out float t))
+        float bestDistance = float.MaxValue;
+        Vector3 bestPoint = default;
+
+        for (int i = 0; i < samples.Length; i++)
+        {
+          if (!rail.GetNearestPointOnSpline(samples[i], out Vector3 nearestPoint, out _))
+            continue;
+
+          float d = Vector3.Distance(samples[i], nearestPoint);
+          if (d < bestDistance)
+          {
+            bestDistance = d;
+            bestPoint = nearestPoint;
+          }
+        }
+
+        if (bestDistance > effectiveRadius)
           continue;
 
-        float distance = Vector3.Distance(playerPos, nearestPoint);
+        Vector3 toRail = bestPoint - playerPos;
+        float alignment =
+          toRail.sqrMagnitude > 0.0001f ? Vector3.Dot(toRail.normalized, moveDir) : 1f;
 
-        float effectiveRadius = Mathf.Max(_railEntryRadius, 3f);
-
-        if (distance > effectiveRadius)
-          continue;
-
-        Vector3 toRail = (nearestPoint - playerPos).normalized;
-        float alignment = Vector3.Dot(toRail, moveDir);
-
-        float proximityScore = 1f - (distance / effectiveRadius);
-        float alignmentScore = (alignment + 1f) * 0.5f;
+        float proximityScore = 1f - (bestDistance / effectiveRadius);
+        float alignmentScore = alignment > -0.2f ? 1f : 0.3f;
         float score = proximityScore * 0.7f + alignmentScore * 0.3f;
 
-        if (distance < 1f)
+        if (bestDistance < 1f)
           score += 10f;
 
         if (score > bestScore)
@@ -1667,7 +1700,13 @@ public class Player : CombatEntities
 
     CameraLogic tmpCam = hudDir.GetCameraScript(ID);
     SpeedLines.AddListener(tmpCam.SpeedlinesFX);
-    BoostAcquired.AddListener(() => hudDir.PlayBurst(ID, EntityEffectType.PlayerBoostAcquiredEffect, onComplete: () => BoostBarGlow.Invoke()));
+    BoostAcquired.AddListener(() =>
+      hudDir.PlayBurst(
+        ID,
+        EntityEffectType.PlayerBoostAcquiredEffect,
+        onComplete: () => BoostBarGlow.Invoke()
+      )
+    );
     _OnDamage.AddListener(() =>
       hudDir.CameraShake(ID, Damage.Amplitude, Damage.Frequency, Damage.Duration)
     );
