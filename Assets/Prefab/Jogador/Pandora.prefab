@@ -22853,7 +22853,7 @@ MonoBehaviour:
     _speedExponent: 0.1
     _hitRumbleLowFrequency: 0.5
     _hitRumbleHighFrequency: 0.1
-    _bounceUpwardForce: 60
+    _bounceUpwardForce: 90
     _graceTimeDuration: 0.5
     _hitStopTimeScale: 0.05
     _hitStopTimeScaleDuration: 0.2
@@ -23115,17 +23115,18 @@ MonoBehaviour:
   _maxCombo: 20
   _popupInterval: 5
   enemyScanRadius: 10
-  _railEntryRadius: 12
+  _railEntryRadius: 16
   _railEntryMinDot: 0.2
   _railLayerMask:
     serializedVersion: 2
-    m_Bits: 513
+    m_Bits: 8389121
   InteractionObject: {fileID: 0}
   _amethystScoreMultiplier: 100
   _playerSFX: []
   CanAttack: 1
   WillAttack: 1
   _willInvertYAxis: 1
+  _railEntryLookAhead: 0.2
 --- !u!54 &-2005523811532062704
 Rigidbody:
   m_ObjectHideFlags: 0

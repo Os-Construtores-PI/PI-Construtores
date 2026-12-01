@@ -983,6 +983,7 @@ public class Player : CombatEntities
     ActionLayer.Update(this);
     // print(ActionLayer.CurrentTopState);
     ScanWithCamera();
+    ScanRailEntry();
   }
 
   public void FixedUpdate()
@@ -1076,7 +1077,6 @@ public class Player : CombatEntities
 
   private void SetupScanners()
   {
-    TickDirector.Instance.OnTick.AddListener(_ => ScanRailEntry());
     TickDirector.Instance.OnFiveTick.AddListener(_ => _enemyScanner.Scan(transform.position));
     TickDirector.Instance.OnFiveTick.AddListener(_ => ScanWalls());
 
