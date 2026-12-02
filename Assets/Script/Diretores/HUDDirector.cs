@@ -38,14 +38,11 @@ public class HudDirector : MonoBehaviour
 
   [Header("Imagens de popup de combo")]
   [SerializeField]
-  private List<ComboPopupImage> _popupComboImages = new();
+  private List<ComboPopupEntry> _popupComboEntries = new();
 
-  [Header("Imagens de popup de combo máximo")]
+  [Header("Imagens de impacto")]
   [SerializeField]
-  private Sprite _slamSprite;
-
-  [SerializeField]
-  private Sprite _whooshSprite;
+  private List<ImpactPopupEntry> _impactEntries = new();
 
   [Header("Punch Panel Settings")]
   [SerializeField]
@@ -155,7 +152,7 @@ public class HudDirector : MonoBehaviour
     GlobalEventBus.Instance.Pause.AddListener(PausePanel);
     GlobalEventBus.Instance.Options.AddListener(OptionsPausePanel);
     GlobalEventBus.Instance.ComboUpdate.AddListener(ComboPanel);
-    GlobalEventBus.Instance.MaxComboReached.AddListener(MaxComboPanel);
+    GlobalEventBus.Instance.Impact.AddListener(ImpactPanel);
     GlobalEventBus.Instance.ScoreUpdate.AddListener(ScorePanel);
   }
 
@@ -174,7 +171,7 @@ public class HudDirector : MonoBehaviour
     GlobalEventBus.Instance.Pause.RemoveListener(PausePanel);
     GlobalEventBus.Instance.Options.RemoveListener(OptionsPausePanel);
     GlobalEventBus.Instance.ComboUpdate.RemoveListener(ComboPanel);
-    GlobalEventBus.Instance.MaxComboReached.RemoveListener(MaxComboPanel);
+    GlobalEventBus.Instance.Impact.RemoveListener(ImpactPanel);
     GlobalEventBus.Instance.ScoreUpdate.RemoveListener(ScorePanel);
   }
 
@@ -1103,7 +1100,7 @@ public class HudDirector : MonoBehaviour
     if (popupPanels.Count == 0)
       return;
 
-    var sprite = _popupComboImages.Find(img => img.Type == comboPopupType).Sprite;
+    var sprite = _popupComboEntries.Find(img => img.Type == comboPopupType).Sprite;
     if (sprite == null)
       return;
 
@@ -1113,13 +1110,17 @@ public class HudDirector : MonoBehaviour
     PunchPanelTemporary(HudPanelType.ComboPopup, playerID, _comboPunchSettings);
   }
 
-  private void MaxComboPanel(int playerID, ImpactPopupType impactType)
+  private void ImpactPanel(int playerID, ImpactType impactType)
   {
     GameObject maxComboPanel = GetPanel(playerID, HudPanelType.MaxComboPopup)[0];
     if (maxComboPanel != null && maxComboPanel.TryGetComponent(out Image imageComponent))
     {
-      imageComponent.sprite = impactType == ImpactPopupType.Slam ? _slamSprite : _whooshSprite;
-      PunchPanelTemporary(HudPanelType.MaxComboPopup, playerID, _maxComboPunchSettings);
+      var sprite = _impactEntries.Find(entry => entry.Type == impactType).Sprite;
+      if (sprite != null)
+      {
+        imageComponent.sprite = sprite;
+        PunchPanelTemporary(HudPanelType.MaxComboPopup, playerID, _maxComboPunchSettings);
+      }
     }
   }
 

@@ -127,7 +127,7 @@ public struct ComboStage
 }
 
 [Serializable]
-public struct ComboPopupImage
+public struct ComboPopupEntry
 {
   public Sprite Sprite;
   public ComboPopupType Type;
@@ -181,4 +181,11 @@ public struct Panel
     PanelTween = panelTween;
     PanelType = panelType;
   }
+}
+
+[Serializable]
+public struct ImpactPopupEntry
+{
+  public ImpactType Type;
+  public Sprite Sprite;
 }

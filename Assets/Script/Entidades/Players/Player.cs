@@ -703,6 +703,8 @@ public class Player : CombatEntities
     if (_stagesOfCombo.Count == 0)
       return;
 
+    int previousStageIndex = CurrentStageIndex;
+
     bool increased = _comboCount < _maxCombo;
     if (increased)
       _comboCount++;
@@ -720,10 +722,10 @@ public class Player : CombatEntities
 
     GlobalEventBus.Instance.ComboUpdate.Invoke(ID, _comboCount, popup);
 
-    if (increased && _comboCount == _maxCombo)
+    if (stageIndex > previousStageIndex && stageIndex > 0)
     {
-      ImpactPopupType impact = Motor.IsGrounded ? ImpactPopupType.Slam : ImpactPopupType.Splash;
-      GlobalEventBus.Instance.MaxComboReached.Invoke(ID, impact);
+      ImpactType impact = Motor.IsGrounded ? ImpactType.Slam : ImpactType.Woosh;
+      GlobalEventBus.Instance.Impact.Invoke(ID, impact);
     }
   }
 
@@ -742,6 +744,57 @@ public class Player : CombatEntities
     int stageIndex = CurrentStageIndex;
     _comboTimer.Start(_stagesOfCombo[stageIndex].TimeToExitStage);
     GlobalEventBus.Instance.ComboUpdate.Invoke(ID, _comboCount, ComboPopupType.None);
+  }
+
+  #endregion
+
+  #region Destructible
+  [Header("Destructible")]
+  [SerializeField, Min(1)]
+  private int _destroyedImpactInterval = 3;
+
+  [SerializeField, Min(0.1f)]
+  private float _destroyedDecayTime = 3f;
+
+  private readonly Timer _destroyedTimer = new();
+
+  private int _destroyedCount;
+
+  public int DestroyedCount => _destroyedCount;
+
+  private void OnValidateDestructible()
+  {
+    _destroyedImpactInterval = Mathf.Max(1, _destroyedImpactInterval);
+    _destroyedDecayTime = Mathf.Max(0.1f, _destroyedDecayTime);
+  }
+
+  private void DestructibleTimer()
+  {
+    if (_destroyedTimer.Tick(Time.deltaTime))
+      DestructibleDown();
+  }
+
+  public void DestructibleUp()
+  {
+    _destroyedCount++;
+    _destroyedTimer.Start(_destroyedDecayTime);
+
+    if (_destroyedCount % _destroyedImpactInterval == 0)
+      GlobalEventBus.Instance.Impact.Invoke(ID, ImpactType.Destruction);
+  }
+
+  public void DestructibleDown()
+  {
+    _destroyedCount--;
+
+    if (_destroyedCount <= 0)
+    {
+      _destroyedCount = 0;
+      _destroyedTimer.Stop();
+      return;
+    }
+
+    _destroyedTimer.Start(_destroyedDecayTime);
   }
 
   #endregion
@@ -978,6 +1031,7 @@ public class Player : CombatEntities
     HandleDevModeInput();
 
     ComboTimer();
+    DestructibleTimer();
 
     LocomotionLayer.Update(this);
     ActionLayer.Update(this);

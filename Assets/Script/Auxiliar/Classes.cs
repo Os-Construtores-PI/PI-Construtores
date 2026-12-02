@@ -444,7 +444,7 @@ public sealed class HudPanelEqualityComparer : IEqualityComparer<HudPanelType>
 
 public class PlayerComboEvent : UnityEvent<int, int, ComboPopupType> { }
 
-public class PlayerImpactEvent : UnityEvent<int, ImpactPopupType> { }
+public class PlayerImpactEvent : UnityEvent<int, ImpactType> { }
 
 public class PlayerScoreEvent : UnityEvent<int, int> { }
 

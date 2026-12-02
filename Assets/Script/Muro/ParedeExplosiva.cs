@@ -60,6 +60,7 @@ public class ParedeExplosiva : MonoBehaviour, IRespawnable
       && !_destroyed
     )
     {
+      player.DestructibleUp();
       _destroyed = true;
       WallExplode(other.transform.position);
     }

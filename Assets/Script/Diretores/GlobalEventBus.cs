@@ -21,7 +21,7 @@ public class GlobalEventBus : MonoBehaviour
 
 
   public readonly PlayerComboEvent ComboUpdate = new();
-  public readonly PlayerImpactEvent MaxComboReached = new();
+  public readonly PlayerImpactEvent Impact = new();
   public readonly PlayerScoreEvent ScoreUpdate = new();
   public readonly PlayerLockOnEvent LockOnVisibility = new();
   public readonly PlayerDialogueEvent Dialogue = new();

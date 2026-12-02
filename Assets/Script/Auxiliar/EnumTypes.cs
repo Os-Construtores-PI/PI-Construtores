@@ -1,3 +1,5 @@
+using System;
+
 public enum ErrorType
 {
   SUCCESS,
@@ -82,10 +84,11 @@ public enum TimeType
   Temporary,
 }
 
-public enum ImpactPopupType
+public enum ImpactType
 {
   Slam,
-  Splash,
+  Woosh,
+  Destruction
 }
 
 public enum ColorCode
