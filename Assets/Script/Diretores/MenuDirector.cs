@@ -59,6 +59,7 @@ public class MenuDirector : MonoBehaviour
   private readonly Stack<MenuPanelTypes> panelHistory = new();
 
   private MenuPanelTypes _currentPanel = MenuPanelTypes.None;
+  private const string FallbackLevel = "Fase0";
 
   // Painel que está aguardando suas animações de entrada terminarem
   // antes de poder selecionar algo. Enquanto isso for != None,
@@ -483,6 +484,8 @@ public class MenuDirector : MonoBehaviour
       }
     }
 
+    level = ResolveLevelName(level);
+
     DataDirector.Instance.SaveHasSave(true);
     GameContext.ShowStageIntro = true;
 
@@ -579,7 +582,7 @@ public class MenuDirector : MonoBehaviour
     }
 
     // Carrega a fase.
-    SceneManager.LoadScene("Fase0");
+    SceneManager.LoadScene(FallbackLevel);
   }
 
 
@@ -739,4 +742,13 @@ public class MenuDirector : MonoBehaviour
 
 
   #endregion
+
+  private string ResolveLevelName(string level)
+  {
+    if (!string.IsNullOrWhiteSpace(level) && Application.CanStreamedLevelBeLoaded(level))
+      return level;
+
+    Debug.LogWarning($"[MenuDirector] Fase inválida ou ausente no save: '{level}'. Usando {FallbackLevel}.");
+    return FallbackLevel;
+  }
 }
