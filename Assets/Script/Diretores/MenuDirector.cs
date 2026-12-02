@@ -468,25 +468,28 @@ public class MenuDirector : MonoBehaviour
   {
     DOTween.KillAll();
 
-    int slot = DataDirector.Instance.GetCurrentSlot();
-    string level = DataDirector.Instance.GetLastLevelName(slot);
+    DataDirector data = DataDirector.Instance;
+    string level;
 
-    if (DataDirector.Instance.IsSlotCompleted(slot))
+    if (data.TryGetContinueSlot(out int checkpointSlot))
     {
-      if (DataDirector.Instance.AnySlotHasCheckpoint(out SavedSlotData slotData))
-      {
-        level = slotData.lastLevelName;
-      }
-      else
-      {
-        StartNewGamePlus(slot);
-        return;
-      }
+      data.SetCurrentSlot(checkpointSlot);
+      level = data.GetLastLevelName(checkpointSlot);
+    }
+    else if (data.TryGetCompletedSlot(out int completedSlot))
+    {
+      data.SetCurrentSlot(completedSlot);
+      StartNewGamePlus(completedSlot);
+      return;
+    }
+    else
+    {
+      level = data.GetLastLevelName(data.GetCurrentSlot());
     }
 
     level = ResolveLevelName(level);
 
-    DataDirector.Instance.SaveHasSave(true);
+    data.SaveHasSave(true);
     GameContext.ShowStageIntro = true;
 
     LockCurrentPanel();

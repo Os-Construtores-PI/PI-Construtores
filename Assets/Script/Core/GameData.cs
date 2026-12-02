@@ -27,9 +27,15 @@ public class SavedConfigData
 public class SavedSlotData
 {
   public string lastLevelName;
-  public DateTime lastLevelSaveTime;
+  public long lastLevelSaveTicks;
   public bool gameCompleted;
   public List<SavedLevelData> savedLevelDatas = new();
+
+  public DateTime LastLevelSaveTime
+  {
+    get => new DateTime(lastLevelSaveTicks);
+    set => lastLevelSaveTicks = value.Ticks;
+  }
 }
 
 [System.Serializable]
@@ -56,7 +62,13 @@ public class SavedLevelFinish
   public int Score;
   public float Time;
   public int HighestComboIndex;
-  public DateTime When;
+  public long WhenTicks;
+
+  public DateTime When
+  {
+    get => new(WhenTicks);
+    set => WhenTicks = value.Ticks;
+  }
 
   public SavedLevelFinish(int playerIndex, int score, float time, int comboIndex)
   {
@@ -74,7 +86,13 @@ public class SavedPlayerData
 {
   public int PlayerId;
   public string PlayerUUID;
-  public DateTime Lastsave;
+  public long LastsaveTicks;
+
+  public DateTime Lastsave
+  {
+    get => new(LastsaveTicks);
+    set => LastsaveTicks = value.Ticks;
+  }
   public List<SavedItemEntry> Inventory = new();
   public int AmethystsCount;
   public Vector3 Position;

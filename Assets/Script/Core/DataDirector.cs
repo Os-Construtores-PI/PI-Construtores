@@ -83,9 +83,23 @@ public sealed class DataDirector : MonoBehaviour
       string json = DataCryptography.Decrypt(enc);
       return JsonUtility.FromJson<T>(json) ?? factory();
     }
-    catch
+    catch (Exception e)
     {
+      Debug.LogError($"[DataDirector] Falha ao ler '{path}': {e}");
+      BackupCorruptedFile(path);
       return factory();
+    }
+  }
+
+  private static void BackupCorruptedFile(string path)
+  {
+    try
+    {
+      File.Copy(path, path + ".bak", true);
+    }
+    catch (Exception e)
+    {
+      Debug.LogError($"[DataDirector] Falha ao criar backup de '{path}': {e}");
     }
   }
 
@@ -136,6 +150,9 @@ public sealed class DataDirector : MonoBehaviour
     {
       lvl = new SavedLevelData(scene);
       slot.savedLevelDatas.Add(lvl);
+
+      if (string.IsNullOrEmpty(slot.lastLevelName))
+        slot.lastLevelName = scene;
     }
 
     lvl.savedPlayers ??= new List<SavedPlayerData>();
@@ -167,7 +184,7 @@ public sealed class DataDirector : MonoBehaviour
     SavedSlotData slotData = GetSafeSlot(slotIndex);
     string scene = ActiveSceneName;
     slotData.lastLevelName = scene;
-    slotData.lastLevelSaveTime = DateTime.Now;
+    slotData.LastLevelSaveTime = DateTime.Now;
     return GetSafeLevel(slotIndex, scene);
   }
   #endregion
@@ -449,7 +466,16 @@ public sealed class DataDirector : MonoBehaviour
     return lvl != null ? lvl.lastPath : default;
   }
 
-  public string GetLastLevelName(int index) => GetSafeSlot(index).lastLevelName;
+  public string GetLastLevelName(int index)
+  {
+    SavedSlotData slot = GetSafeSlot(index);
+
+    if (!string.IsNullOrEmpty(slot.lastLevelName))
+      return slot.lastLevelName;
+
+    int count = slot.savedLevelDatas.Count;
+    return count > 0 ? slot.savedLevelDatas[count - 1].levelName : string.Empty;
+  }
   #endregion
 
   #region WRITE API
@@ -482,24 +508,52 @@ public sealed class DataDirector : MonoBehaviour
     return false;
   }
 
-  public bool AnySlotHasCheckpoint(out SavedSlotData chosenSlot)
+  public bool TryGetContinueSlot(out int slotIndex)
   {
     EnsureInvariants();
 
-    if (_gameData?.savedSlots == null)
+    slotIndex = -1;
+    DateTime best = DateTime.MinValue;
+
+    for (int i = 0; i < _gameData.savedSlots.Count; i++)
     {
-      chosenSlot = null;
-      return false;
+      SavedSlotData slot = _gameData.savedSlots[i];
+
+      if (slot.gameCompleted || slot.savedLevelDatas.Count == 0)
+        continue;
+
+      if (slotIndex == -1 || slot.LastLevelSaveTime > best)
+      {
+        slotIndex = i;
+        best = slot.LastLevelSaveTime;
+      }
     }
 
-    chosenSlot = _gameData
-      .savedSlots.Where(slot =>
-        slot.savedLevelDatas != null && slot.savedLevelDatas.Count > 0 && !slot.gameCompleted
-      )
-      .OrderByDescending(slot => slot.lastLevelSaveTime)
-      .FirstOrDefault();
+    return slotIndex >= 0;
+  }
 
-    return chosenSlot != null;
+  public bool TryGetCompletedSlot(out int slotIndex)
+  {
+    EnsureInvariants();
+
+    for (int i = 0; i < _gameData.savedSlots.Count; i++)
+    {
+      if (_gameData.savedSlots[i].gameCompleted)
+      {
+        slotIndex = i;
+        return true;
+      }
+    }
+
+    slotIndex = -1;
+    return false;
+  }
+
+  public bool AnySlotHasCheckpoint(out SavedSlotData chosenSlot)
+  {
+    bool found = TryGetContinueSlot(out int index);
+    chosenSlot = found ? _gameData.savedSlots[index] : null;
+    return found;
   }
 
   public void ResetRunTimeState()
