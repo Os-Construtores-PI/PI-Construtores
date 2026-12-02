@@ -652,6 +652,9 @@ public class Player : CombatEntities
   [SerializeField, Min(1)]
   private int _popupInterval = 5;
 
+  [SerializeField, Min(1)]
+  private int _impactInterval = 5;
+
   private readonly Timer _comboTimer = new();
   private readonly List<ComboPopupType> _comboPopupTypes = new()
   {
@@ -678,6 +681,7 @@ public class Player : CombatEntities
   {
     _maxCombo = Mathf.Max(1, _maxCombo);
     _popupInterval = Mathf.Max(1, _popupInterval);
+    _impactInterval = Mathf.Max(1, _impactInterval);
 
     if (_stagesOfCombo.Count > 0 && _maxCombo < _stagesOfCombo.Count)
       Debug.LogWarning(
@@ -703,8 +707,6 @@ public class Player : CombatEntities
     if (_stagesOfCombo.Count == 0)
       return;
 
-    int previousStageIndex = CurrentStageIndex;
-
     bool increased = _comboCount < _maxCombo;
     if (increased)
       _comboCount++;
@@ -722,7 +724,7 @@ public class Player : CombatEntities
 
     GlobalEventBus.Instance.ComboUpdate.Invoke(ID, _comboCount, popup);
 
-    if (stageIndex > previousStageIndex && stageIndex > 0)
+    if (increased && _comboCount % _impactInterval == 0)
     {
       ImpactType impact = Motor.IsGrounded ? ImpactType.Slam : ImpactType.Woosh;
       GlobalEventBus.Instance.Impact.Invoke(ID, impact);
