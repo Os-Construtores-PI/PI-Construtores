@@ -897,7 +897,7 @@ public class Player : CombatEntities
   #region Eventos
   public readonly UnityEvent<bool> SpeedLines = new();
   public readonly UnityEvent<bool> RunningShake = new();
-  public readonly UnityEvent<int, float, float, float> CustomShake = new();
+  public readonly UnityEvent<float, float, float> CustomShake = new();
   #endregion
 
   #region Sons
@@ -1767,7 +1767,7 @@ public class Player : CombatEntities
       hudDir.CameraShake(ID, Damage.Amplitude, Damage.Frequency, Damage.Duration)
     );
     CustomShake.AddListener(
-      (id, amplitude, frequency, duration) => hudDir.CameraShake(id, amplitude, frequency, duration)
+      (amplitude, frequency, duration) => hudDir.CameraShake(ID, amplitude, frequency, duration)
     );
     RunningShake.AddListener(active => hudDir.RunningShake(ID, active));
   }

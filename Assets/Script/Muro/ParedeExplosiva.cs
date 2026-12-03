@@ -5,21 +5,20 @@ using UnityEngine;
 
 public class ParedeExplosiva : MonoBehaviour, IRespawnable
 {
-  [Serializable]
   private class Block
   {
-    public Block(Rigidbody rb, Collider collider, GameObject go, Vector3 initPos)
+    public Block(Rigidbody rb, Collider collider, Vector3 initPos, Quaternion initRot)
     {
       Rb = rb;
-      Go = go;
       Collider = collider;
       InitPos = initPos;
+      InitRot = initRot;
     }
 
     public Rigidbody Rb;
-    public Vector3 InitPos;
     public Collider Collider;
-    public GameObject Go;
+    public Vector3 InitPos;
+    public Quaternion InitRot;
   }
 
   [Header("Explosion Settings")]
@@ -35,8 +34,23 @@ public class ParedeExplosiva : MonoBehaviour, IRespawnable
   [SerializeField]
   private float _activeInterval = 2f;
 
-  private List<Block> _blocks = new();
+  [Header("Camera Shake Settings")]
+  [SerializeField]
+  private bool _useCameraShake = true;
+
+  [SerializeField, Min(0f)]
+  private float _shakeAmplitude = 1f;
+
+  [SerializeField, Min(0f)]
+  private float _shakeFrequency = 10f;
+
+  [SerializeField, Min(0f)]
+  private float _shakeDuration = 0.3f;
+
+  private readonly List<Block> _blocks = new();
+  private Tween _disableTween;
   private bool _destroyed = false;
+
   public bool IsAlive => gameObject.activeInHierarchy;
 
   private void Start()
@@ -46,52 +60,59 @@ public class ParedeExplosiva : MonoBehaviour, IRespawnable
     {
       if (rb.TryGetComponent(out Collider collider))
       {
-        _blocks.Add(new(rb, collider, rb.gameObject, rb.transform.position));
+        _blocks.Add(new(rb, collider, rb.transform.position, rb.transform.rotation));
       }
     }
   }
 
   private void OnTriggerEnter(Collider other)
   {
+    if (_destroyed || !other.CompareTag("Player"))
+      return;
+
     if (
-      other.CompareTag("Player")
-      && other.TryGetComponent(out Player player)
-      && player.ActionLayer.GetActive<PlayerActionStateBoost>() != null
-      && !_destroyed
+      !other.TryGetComponent(out Player player)
+      || (player.ActionLayer.GetActive<PlayerActionStateBoost>() == null && player.ActionLayer.GetActive<PlayerActionStateDash>() == null)
     )
-    {
-      player.DestructibleUp();
-      _destroyed = true;
-      WallExplode(other.transform.position);
-    }
+      return;
+
+    _destroyed = true;
+    player.DestructibleUp();
+
+    if (_useCameraShake)
+      player.CustomShake.Invoke(_shakeAmplitude, _shakeFrequency, _shakeDuration);
+
+    WallExplode(other.transform.position);
   }
 
-  void WallExplode(Vector3 posicaoDoToque)
+  private void WallExplode(Vector3 touchPosition)
   {
     foreach (Block block in _blocks)
     {
       block.Rb.isKinematic = false;
-      block.Rb.AddExplosionForce(_explosionForce, posicaoDoToque, _explosionRadius, _upsideForce);
       block.Rb.mass = 0.5f;
       block.Collider.enabled = false;
-      DOVirtual.DelayedCall(
-        _activeInterval,
-        () =>
-        {
-          gameObject.SetActive(false);
-        }
-      );
+      block.Rb.AddExplosionForce(_explosionForce, touchPosition, _explosionRadius, _upsideForce);
     }
+
+    _disableTween?.Kill();
+    _disableTween = DOVirtual.DelayedCall(_activeInterval, () => gameObject.SetActive(false));
   }
 
   public void Respawn()
   {
+    _disableTween?.Kill();
+    _destroyed = false;
+    gameObject.SetActive(true);
+
     foreach (Block block in _blocks)
     {
+      block.Rb.linearVelocity = Vector3.zero;
+      block.Rb.angularVelocity = Vector3.zero;
       block.Rb.isKinematic = true;
       block.Rb.mass = 0.5f;
+      block.Rb.transform.SetPositionAndRotation(block.InitPos, block.InitRot);
       block.Collider.enabled = true;
-      gameObject.SetActive(true);
     }
   }
 }

@@ -89,7 +89,7 @@ public class PlayerActionStateGroundSlam : IPlayerState<Player>
 
   private void OnImpact(Player player)
   {
-    player.CustomShake.Invoke(player.ID, 0.8f, 15f, 0.4f);
+    player.CustomShake.Invoke(0.8f, 15f, 0.4f);
 
     _bounceCombo = Mathf.Min(_bounceCombo + 1, BounceComboBonus.Length - 1);
     float bonus = BounceComboBonus[_bounceCombo];

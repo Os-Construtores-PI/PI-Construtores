@@ -365,7 +365,6 @@ public class PlayerActionStateDash : IPlayerState<Player>
     _currentPlayer.CurrentDashCount = 0;
     _currentPlayer.transform.up = Vector3.up;
     _currentPlayer.CustomShake.Invoke(
-      _currentPlayer.ID,
       _vibrationAmplitude,
       _vibrationFrequency,
       _vibrationDuration

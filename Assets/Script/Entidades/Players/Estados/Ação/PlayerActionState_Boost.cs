@@ -137,7 +137,6 @@ public class PlayerActionStateBoost : IPlayerState<Player>
     }
 
     player.CustomShake.Invoke(
-      player.ID,
       _enterShakeAmplitude,
       _enterShakeFrequency,
       _enterShakeDuration
